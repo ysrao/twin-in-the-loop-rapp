@@ -17,6 +17,16 @@ MCS / OLLA check that recovers the gNB's effective link-adaptation offset from
 its MCS histograms, plus counter-based link checks (BLER / HARQ, MIMO rank, UL
 power control, load) on the daily PM counters.
 
+**Fallback loop** (`rapp/fallback.py`). The gate does not leave the rApp
+holding a single answer: every guardrail-passing candidate is kept as a
+ranked list, best first. After a change is applied, the live counters are
+compared with the twin's prediction (coverage, cell-edge RSRP, capacity,
+within operator-set tolerances); a change the counters contradict is
+rolled back to the configuration it replaced and the next-best candidate
+is tried. If no candidate verifies, the network stays on its as-built
+configuration and the twin is flagged for recalibration. Every attempt is
+written to an audit trail. Self-test: `tests/test_fallback.py`.
+
 **Per tower.** In a cluster run each tower is judged by its own inputs: its
 radio configuration, its MCS histograms, its link counters and its network
 counters (`counters_by_site` in the run package). Slice picks a profile per
