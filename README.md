@@ -198,3 +198,60 @@ on a Virtual RIC*, v4, Nov 2026. Artefact v4, 17 Nov 2026.
 
 Code: MIT. Scene and data: CC BY 4.0 (city geometry from DataSF Building
 Footprints, CC0, and AWS Terrain Tiles).
+
+## References
+
+Cited in the companion paper, *Twin-in-the-Loop rApp on a Virtual RIC
+for O-RAN*:
+
+[1] 3GPP, "Self-Organizing Networks (SON) for 5G networks," TS 28.313,
+version 18.2.0, Release 18, Oct. 2024.
+
+[2] M. Polese et al., "Understanding O-RAN: Architecture, interfaces,
+algorithms, security, and research challenges," *IEEE Commun. Surveys
+Tuts.*, vol. 25, no. 2, pp. 1376-1411, 2023.
+
+[3] O-RAN Alliance, "O-RAN architecture, Non-RT RIC and A1 interface
+specifications," O-RAN Alliance Working Group 2, 2026. [Online].
+Available: https://www.o-ran.org
+
+[4] O-RAN Software Community, "Non-RT RIC, A1 interface simulator and RIC
+platform projects," 2026. [Online]. Available: https://o-ran-sc.org
+
+[5] R. S. Yenamandra, S. Lalwani, M. Nsofu, and A. Ram, "Open reproducible
+ray-tracing pipeline for 5G NR multicell digital twins: From public 3D
+city data to an interactive artefact," Zenodo, 2026,
+doi: 10.5281/zenodo.24210760.
+
+[6] A. Ram, M. Nsofu, and R. S. Yenamandra, "Twin-in-the-loop rApp on a
+virtual RIC: Reference implementation," GitHub, 2026. [Online]. Available:
+https://github.com/ysrao/twin-in-the-loop-rapp
+
+[7] Ericsson, "Ericsson Intelligent Automation Platform," 2026. [Online].
+Available: https://www.ericsson.com
+
+[8] Nokia, "MantaRay -- AI-driven SMO and SON portfolio," 2026. [Online].
+Available: https://www.nokia.com
+
+[9] J. Hoydis et al., "Sionna RT: Differentiable ray tracing for radio
+propagation modeling," in *Proc. IEEE Globecom Workshops*, 2023,
+arXiv:2303.11103.
+
+[10] NVIDIA, "Sionna: An open-source library for 6G physical-layer research
+(RT, PHY, SYS)," 2026. [Online]. Available:
+https://developer.nvidia.com/sionna
+
+[11] A. Duran et al., "Self-optimization algorithm for outer loop link
+adaptation in LTE," *IEEE Commun. Lett.*, vol. 19, no. 11, Nov. 2015,
+doi: 10.1109/LCOMM.2015.2477084.
+
+[12] NTT DOCOMO, "Best practices and lessons learned from open and
+intelligent RAN commercial deployment," O-RAN Alliance White Paper,
+Aug. 2025.
+
+[13] 3GPP, "Study on channel model for frequencies from 0.5 to 100 GHz,"
+TR 38.901.
+
+[14] R. S. Yenamandra, M. Nsofu, and A. Ram, "An explainable single-step
+PPO framework for AI-native 6G RAN scheduling," unpublished manuscript,
+2026. [Online]. Available: https://raosyenamandra.in/papers/RANOpt-PPO-v17.8.pdf
