@@ -29,7 +29,10 @@ var RIC = (function () {
     radio: {label: 'Radio gets worse', sinr: -3, bias: 2},
     wait: {label: 'Delay not caused by PRBs', hold: 15},
     gap: {label: 'URLLC burst, reports stop', demand: {urllc: 2.8}, gap: [15, 18]}};
-  const RULE = {step: 0.05, breach: 3, hold_s: 5, stale_s: 1, fit: {embb: 0.9, urllc: 0.7, mmtc: 0.8}, busy: 0.9, give_up_s: 3, retry_s: 10, link_s: 1, min_tb: 200};
+  // cause_need: the rApp's precondition for starting a PRB move. A move may start only if the slice's load
+  // needs more PRBs than the share it already has (needed > cause_need x share): queueing caused by a PRB
+  // shortage. If the load fits the share, the delay has another cause and no movement is initiated at all.
+  const RULE = {step: 0.05, breach: 3, hold_s: 5, stale_s: 1, fit: {embb: 0.9, urllc: 0.7, mmtc: 0.8}, busy: 0.9, give_up_s: 3, retry_s: 10, link_s: 1, min_tb: 200, cause_need: 1.0};
   const r = (x, d) => { const k = Math.pow(10, d); return Math.round(x * k) / k; };
   const map = f => { const o = {}; S.forEach((s, i) => { o[s] = f(s, i); }); return o; };
   const clip = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -240,6 +243,16 @@ var RIC = (function () {
       const use = b.busy.reduce((x, y) => x + y, 0) / b.busy.length; b.n = 0; b.busy = [];
       if (use < R.busy) {
         if (!b.other) { b.other = true; log.push({t, s, knob: 'PRB', what: 'Not a PRB shortage', from: c[s].share, to: c[s].share, unit: '%', why: `delay ${d.toFixed(1)} ms but only ${(100 * use).toFixed(0)}% of its PRBs used`}); }
+        return;
+      }
+      // The rApp's precondition for movement, verified before a move starts: packets are waiting (the slice
+      // is late at its PRB ceiling, above) and the queueing must be caused by a PRB shortage — the load needs
+      // more PRBs than the share the slice already has. If the load fits its share, the delay has another
+      // cause (say packets held before the scheduler): more PRBs cannot help, so no move is initiated and
+      // no give-back question arises. Give-back stays the plan behaviour below and in the checks above.
+      const needNow = this.needed(s);
+      if (needNow <= R.cause_need * c[s].share) {
+        if (!b.other) { b.other = true; log.push({t, s, knob: 'PRB', what: 'Not a PRB shortage', from: c[s].share, to: c[s].share, unit: '%', why: `delay ${d.toFixed(1)} ms but its load needs only ${(100 * needNow).toFixed(0)}% of the cell against the ${(100 * c[s].share).toFixed(0)}% it already has; the delay is not queueing for PRBs, so no move starts`}); }
         return;
       }
       if (t < b.blocked) return;
