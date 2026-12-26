@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rApp + xApp Console</title>
+<meta name="claude:search" content="Combined rApp and xApp console for O-RAN slice optimisation. The rApp sets PRB ranges, BLER targets and OLLA limits; the simulated gNB picks MCS with its own OLLA; the xApp moves PRBs between eMBB, URLLC and mMTC after MCS has settled. A Sionna digital twin is the guard rail: it approves the ranges and is checked against the counters. One tower, three sectors with interference. Compares as configured, rApp only and rApp plus xApp. Includes the full rApp console for Sionna runs.">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{background:#fff}
+body{font:16px/1.5 -apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:980px;margin:0 auto;padding:22px 16px 60px;color:#222}
+h1{font-size:28px;line-height:1.15;margin:0 0 6px}h2{font-size:20px;margin:34px 0 10px;border-bottom:2px solid #23803a;padding-bottom:4px}h3{font-size:16px;margin:22px 0 6px}
+.note{color:#555;font-size:14px}.lab{color:#555;font-size:14px;margin:12px 0 2px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;margin:4px 6px 4px 0;border:1px solid #999;border-radius:8px;background:#f4f4f4;color:#222;cursor:pointer}
+button.sel,button.big{background:#23803a;color:#fff;border-color:#23803a}button.big{font-size:17px;padding:11px 26px}
+button:disabled{opacity:.6}
+:focus-visible{outline:3px solid #1a6fd1;outline-offset:2px}
+input[type=number]{font:inherit;width:76px;min-height:40px;padding:6px;border:1px solid #999;border-radius:6px;background:#fff;color:#222}
+table{border-collapse:collapse;width:100%;margin:8px 0 12px}th,td{border:1px solid #ccc;padding:6px 9px;text-align:left;font-size:14px}th{background:#f0f0f0}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.grp td{background:#eaf4ec;font-weight:600}
+.scroll{overflow-x:auto}.tall{max-height:380px;overflow:auto}
+.tabs{display:flex;flex-wrap:wrap;margin:14px 0 4px}
+.loops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}.loops div{background:#eaf4ec;border-radius:8px;padding:12px 14px;font-size:14px}.loops b{display:block;font-size:16px}
+.finding{font-size:19px;line-height:1.35;font-weight:600;margin:10px 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.chart{position:relative}.chart svg{display:block;width:100%;height:220px;touch-action:pan-y}
+.tip{position:absolute;top:4px;pointer-events:none;background:#fff;border:1px solid #bbb;border-radius:6px;padding:5px 9px;font-size:13px;white-space:nowrap}
+.box{border:1px solid #c98a00;background:#fff8e6;border-radius:8px;padding:12px 16px;margin:24px 0 0;font-size:15px}
+.msg{font-size:14px;min-height:21px;margin:6px 0}.err{color:#b3261e}.ok{color:#23702b}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:#f6f6f6;padding:10px;border-radius:6px}
+iframe{border:0;width:100%;height:2600px;display:block}[hidden]{display:none!important}
+input[type=range]{width:100%;height:40px;margin:0;accent-color:#23803a}.sl{max-width:560px;margin:6px 0}.sl span{display:flex;justify-content:space-between;gap:12px}.sl b{white-space:nowrap}
+select{font:inherit;min-height:44px;padding:6px 10px;border:1px solid #999;border-radius:8px;background:#fff;color:#222}
+summary{min-height:44px;padding:10px 0;cursor:pointer}
+@media(max-width:800px){.loops{grid-template-columns:1fr 1fr}}
+@media(max-width:600px){th,td{padding:5px 6px;font-size:13px}th.num{white-space:normal}h1{font-size:25px}}
+</style>
+</head>
+<body>
+<h1>rApp + xApp Console</h1>
+<p style="margin:0">The rApp plans the tower, and a <b>Sionna digital twin</b> is the guard rail: it must approve the plan first, and the xApp is limited when live counters stop matching it. The gNB picks the MCS itself. The xApp moves PRBs last. This page runs them against a <b>simulated gNB</b>.</p>
+<div class="tabs" id="tabs"><button data-v="run" class="sel" aria-pressed="true">Combined run</button><button data-v="rapp" aria-pressed="false">Full rApp console (Sionna)</button></div>
+
+<main id="v-run">
+<div class="loops">
+<div><b>rApp, minutes</b>Slice profile, PRB ranges, BLER targets and OLLA limit</div>
+<div style="background:#e6effa"><b>Sionna twin, guard rail</b>Approves the plan and ranges, then checks them against the counters</div>
+<div><b>xApp, 100 ms to 1 s</b>PRB share per slice, inside the ranges</div>
+<div><b>gNB, every 0.5 ms</b>MCS and HARQ, raised or lowered by its own OLLA</div>
+</div>
+
+<h2>Step 1: rApp plans the tower</h2>
+<p class="lab">Start from a preset</p><div id="counters"></div>
+<h3>Sectors</h3>
+<p class="note">One tower, three sectors. Pick a sector, then drag to set its conditions. The profile and ranges below are for that sector.</p>
+<div id="sec"></div>
+<label class="sl" style="display:block"><span>Cell load <b id="o-load"></b></span><input type="range" id="n-load" min="0.05" max="1" step="0.01"></label>
+<label class="sl" style="display:block"><span>Median SINR <b id="o-sinr"></b></span><input type="range" id="n-sinr" min="-5" max="30" step="0.1"></label>
+<label class="sl" style="display:block"><span>Error in the channel reports <b id="o-bias"></b></span><input type="range" id="n-bias" min="-6" max="6" step="0.25"></label>
+<label class="sl" style="display:block"><span>Interference from the other two sectors <b id="o-mix"></b></span><input type="range" id="mix" min="0" max="90" step="5"></label>
+<p class="note" id="mixNote"></p>
+<p class="note"><label for="csv">Or load your own counters CSV:</label> <input type="file" id="csv" accept=".csv,text/csv"></p>
+<p id="sameAct"><button id="same">Use these values for all three sectors</button></p>
+<p class="msg" id="netInfo"></p>
+<p class="lab">Slice profile</p><div id="profile"></div>
+<p class="note" id="profInfo"></p>
+<p class="note"><label for="resFile">Use a real Sionna result from the rApp:</label> <input type="file" id="resFile" accept=".json,application/json"></p>
+<p id="siteWrap" hidden><label>Use values from <select id="site"></select></label></p>
+<p class="msg" id="resInfo"></p>
+<h3>Guard rail: Sionna twin</h3>
+<div id="guard"></div>
+<div class="scroll"><table id="gateTable"></table></div>
+<p class="note" id="gateInfo"></p>
+<label class="sl" style="display:block"><span>Test it: real SINR below what the twin says <b id="o-drift"></b></span><input type="range" id="drift" min="-4" max="6" step="0.5"></label>
+<h3 id="rangeHead">What the rApp sends</h3>
+<p class="note">PRB ranges go to the xApp, which cannot go outside them. BLER targets go to the gNB: 1% if the slice has no time for a retransmission (a delay target under 5 ms), otherwise 10%. You can change any value.</p>
+<div class="scroll"><table id="ranges"></table></div>
+<p id="rangeAct"><button id="resetRanges">Reset to the rApp's values</button></p>
+<p class="msg err" id="rangeMsg" role="status"></p>
+
+<h2>Step 2: xApp targets and traffic event</h2>
+<p class="lab">Which slice comes first when PRBs run short</p><div id="priority"></div>
+<p class="lab">Delay target per slice (ms)</p>
+<p style="margin:4px 0"><label>eMBB <input type="number" id="t-embb" min="5" max="290" value="100"></label> <label>URLLC <input type="number" id="t-urllc" min="1" max="90" value="10"></label> <label>mMTC <input type="number" id="t-mmtc" min="10" max="990" value="500"></label></p>
+<p class="lab">What happens between 10 s and 25 s</p><div id="event"></div>
+<p class="note" id="eventInfo"></p>
+<p class="lab">Which sector it hits</p><div id="hit"></div>
+<p><button class="big" id="go">Run rApp + xApp</button></p>
+<p class="msg" id="runMsg" role="status"></p>
+
+<h2>Step 3: Result</h2>
+<div id="results" hidden>
+<h3 style="margin-top:0">Whole tower</h3>
+<p class="finding" id="towerFinding"></p>
+<p class="note" id="towerNote"></p>
+<div class="scroll"><table id="towerTable"></table></div>
+<h3>One sector in detail</h3><div id="show"></div>
+<p class="note" id="head"></p>
+<p style="font-weight:600" id="finding"></p>
+<div class="scroll"><table id="kpi"></table></div>
+<p class="lab">Show charts for</p><div id="view"></div>
+<h3 id="h-delay"></h3><div class="legend" id="l-delay"></div><div class="chart" id="c-delay"></div>
+<h3 id="h-mcs"></h3><div class="legend" id="l-mcs"></div><div class="chart" id="c-mcs"></div>
+<h3>PRB share per slice with the xApp (%)</h3><div class="legend" id="l-share"></div><div class="chart" id="c-share"></div>
+<h3>The gNB's own OLLA offset with the xApp (dB)</h3><div class="legend" id="l-olla"></div><div class="chart" id="c-olla"></div>
+<h3>Counters against the twin (%)</h3><div class="legend" id="l-ratio"></div><div class="chart" id="c-ratio"></div>
+<p class="note" id="ratioNote"></p>
+<p class="note">Shaded: the event. Touch a chart to read values.</p>
+<h3>What the xApp decided</h3>
+<div id="filter"></div>
+<div class="tall"><table id="log"></table></div>
+<h3>What goes back to the rApp</h3><ul id="back"></ul>
+<details><summary>What the rApp sends to the xApp (A1) and gNB (O1)</summary><pre id="policy"></pre></details>
+<p><button id="copy">Copy the result (JSON)</button> <span class="msg" id="copyMsg" role="status"></span></p>
+</div>
+<div class="box"><b>What this does and does not show.</b> The three sectors interfere through a simple model based on how many PRBs the others use, not on ray tracing. Interference from other towers is fixed inside the median SINR, and users do not move between sectors. Each sector is a downlink model with MCS choice, BLER and HARQ, but no real UEs, uplink, MIMO or TDD pattern, and no A1 or E2 messages are sent. Traffic and events are made up. PRB shares are hard limits. The twin values are a stored Sionna RT and SYS run for Tower B, not a live one: a web page cannot ray-trace. If you change SINR, that sector has no twin run behind it and only the slice check applies. BLER curves come from Sionna SYS. OLLA, BLER target and MCS cap are gNB settings, and each vendor decides what can be changed; a different BLER target per slice may not be supported. Slice PRB quota is a listed E2 control. As configured means a 1% BLER target for every slice, the srsRAN default, with 60/20/20 PRB shares.</div>
+<p class="note">v0.6, 26 Dec 2026. The Sionna tower preset uses twin values for Tower B and its recorded link errors. The other presets are dummy data.</p>
+</main>
+<section id="v-rapp" hidden><p class="note">Run the ray-traced rApp here on your Mac or Colab. When you load its result file in this tab, the Combined run tab picks it up too.</p><iframe id="frame" title="Full rApp console"></iframe></section>
+
+<script src="engine.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id), S = RIC.S, NM = RIC.NM;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PN = {auto:"rApp's choice", balanced:'Balanced', dl_heavy:'DL heavy', edge_protect:'Edge protect', fairness_first:'Fairness first', urllc_priority:'URLLC priority', energy_lean:'Energy lean'};
+// Presets: median SINR (dB), cell load, link error (dB; minus = MCS too low)
+const three = (sinr, load, ...bias) => bias.map(b => ({sinr, load, bias:b}));
+// Tower B from the Sionna RT + SYS twin, before and after the radio plan it approved: median SINR (dB) and interference share per sector
+const TWIN = [{sinr:10.9, load:.75, bias:-1.5, after:13.5, mix:.55, mixAfter:.69}, {sinr:5.8, load:.75, bias:-2.5, after:5.7, mix:.52, mixAfter:.54}, {sinr:13.1, load:.75, bias:-2.75, after:14.5, mix:.73, mixAfter:.76}];
+const PLAN = {tried:276, rejected:13, se:[2.43, 2.75], cov:[39.1, 40.9], edge:[-137.7, -136.1]};
+const SETS = {study:TWIN, busy:three(5.1, .92, -2, -3, -3.25), night:three(11.3, .2, -1, -1.5, -1.75), edge:three(4.2, .68, -1.5, -3.5, -2.5), urllc:three(8.4, .71, -1.25, -2, -2.25)};
+const I = [0, 1, 2], cur = () => +st.sec - 1;
+const NET = ['load', 'sinr', 'bias'];
+const EV = {steady:'Nothing changes. The xApp should do little beyond setting MCS for each slice.', urllc:'URLLC traffic grows to 2.8 times normal.', embb:'eMBB traffic grows by 35%.', mmtc:'mMTC traffic grows to 2.2 times normal.',
+  radio:'SINR drops 3 dB and the CQI reports read 2 dB too high, so the chosen MCS is too high.', wait:'URLLC data is held 15 ms by the scheduler while PRBs sit unused. More PRBs cannot help.', gap:'The URLLC burst, with no KPM reports from 15 s to 18 s.'};
+const st = {nets:SETS.study.map(x => ({...x})), sec:'1', hit:'all', mix:null, guard:'on', drift:0, show:'1', site:'', counters:'study', profile:'auto', priority:'embb', event:'embb', view:'embb', filter:'all', ranges:[null, null, null], targets:{embb:'100', urllc:'10', mmtc:'500'}, rapp:null};
+let ALL = null, OUT = null, busy = false;
+const COL = {embb:'#c2570c', urllc:'#1a6fd1', mmtc:'#7a3fa0'}, RC = {asbuilt:'#999', rapp:'#c2570c', xapp:'#1a6fd1'}, RN = {asbuilt:'As configured', rapp:'rApp only', xapp:'rApp + xApp'};
+
+function pick(id, items, after) {
+  $(id).innerHTML = Object.entries(items).map(([k, v]) => `<button data-k="${k}" aria-pressed="${st[id] === k}" class="${st[id] === k ? 'sel' : ''}">${esc(v)}</button>`).join('');
+  $(id).onclick = e => { const b = e.target.closest('button'); if (b) { st[id] = b.dataset.k; after(); } };
+}
+const list0 = (a, b) => Array.isArray(a) && a.length ? a : b ? [b] : [];
+function rappFor(i) { // values from a loaded Sionna result, for the chosen tower in that file and sector i
+  const R = st.rapp; if (!R || !st.site) return null; const id = st.site, list = (a, b) => Array.isArray(a) && a.length ? a : b ? [b] : [];
+  const sl = list(R.slices, R.slice).find(x => x && (x.site || id) === id), au = list(R.audits, R.audit).find(x => x && x.site === id), se = au && Array.isArray(au.sectors) && au.sectors[i];
+  const o = {}, cfg = R.configs_after && R.configs_after[id], d = cfg && R.kpis_after && R.kpis_before ? R.kpis_after.median_sinr - R.kpis_before.median_sinr : NaN;
+  if (sl && RIC.PROFILES[sl.chosen_profile]) o.profile = sl.chosen_profile;
+  if (se && Number.isFinite(se.estimated_effective_offset_db)) { o.bias = se.estimated_effective_offset_db; const c = se.recommendation && se.recommendation.olla_offset_adjustment_db; o.corr = Number.isFinite(c) ? c : 0; }
+  if (Number.isFinite(d)) o.gain = Math.max(-10, Math.min(10, d));
+  return Object.keys(o).length ? o : null;
+}
+function decide(i) {
+  const R = rappFor(i) || {}, net = {...st.nets[i]}, sinr1 = net.after ?? net.sinr + (R.gain || 0), p = RIC.pickProfile({sinr:sinr1, load:net.load}, net.sinr);
+  const mix0 = st.mix === null ? net.mix ?? .5 : st.mix / 100, mix1 = st.mix === null ? net.mixAfter ?? .5 : st.mix / 100;
+  const profile = st.profile === 'auto' ? R.profile || p.best : st.profile, shares = RIC.PROFILES[profile];
+  const tg = Object.fromEntries(S.map(s => [s, +st.targets[s] || 0])), gate = RIC.gateRanges({sinr:sinr1, load:net.load}, net.sinr, shares, mix1, .82, 1);
+  return {net, p, profile, shares, limit:RIC.ollaLimit(net.bias), gain:sinr1 - net.sinr, sinr1, mix0, mix1, gate, R, ranges:st.guard === 'on' ? gate.ranges : RIC.prbRanges(p.need, shares), goal:RIC.blerTargets(tg)};
+}
+const n1 = x => (x > 0 ? '+' : '') + (Math.round(x * 100) / 100);
+const rangeText = (i, d) => st.ranges[i] || S.flatMap(s => [Math.round(100 * d.ranges[s].prb[0]), Math.round(100 * d.ranges[s].prb[1]), Math.round(100 * d.goal[s])]).map(String);
+function drawAll() {
+  const i0 = cur(), net = st.nets[i0], redo = () => { st.ranges = [null, null, null]; drawAll(); };
+  pick('counters', {study:'Sionna tower B', busy:'Busy hour', night:'Night, low load', edge:'Weak cell edge', urllc:'URLLC-heavy mix'}, () => { st.nets = SETS[st.counters].map(x => ({...x})); st.mix = null; redo(); });
+  pick('sec', {1:'Sector 1', 2:'Sector 2', 3:'Sector 3'}, drawAll); pick('hit', {all:'All three', 1:'Sector 1 only', 2:'Sector 2 only', 3:'Sector 3 only'}, drawAll);
+  const dm = decide(i0); $('mix').value = Math.round(100 * dm.mix0); $('o-mix').textContent = dm.mix0 ? Math.round(100 * dm.mix0) + '%' : 'Off';
+  $('mixNote').textContent = 'The share of a sector\'s noise and interference that comes from the other two at their expected load. ' + (st.mix === null ? (net.mix ? 'This is the Sionna twin\'s value for this sector.' : 'No twin value, so 50% is used.') : 'You set this for all three sectors. Choose a preset to go back.') + ' 0% turns it off.';
+  pick('guard', {on:'Guard rail on', off:'Guard rail off'}, redo); $('drift').value = st.drift; $('o-drift').textContent = st.drift ? n1(st.drift) + ' dB' : 'No error';
+  NET.forEach(k => { $('n-' + k).value = net[k]; }); $('rangeHead').textContent = `What the rApp sends, sector ${st.sec}`;
+  $('o-load').textContent = Math.round(100 * net.load) + '%'; $('o-sinr').textContent = net.sinr + ' dB'; $('o-bias').textContent = n1(net.bias) + ' dB';
+  pick('profile', PN, redo);
+  pick('priority', {embb:'eMBB', urllc:'URLLC', mmtc:'mMTC'}, drawAll); pick('event', Object.fromEntries(Object.entries(RIC.EVENTS).map(([k, v]) => [k, v.label])), drawAll);
+  const d = decide(i0), b = d.net.bias; $('eventInfo').textContent = EV[st.event];
+  $('netInfo').textContent = b ? `The channel reports read ${Math.abs(b)} dB too ${b < 0 ? 'low' : 'high'}. The gNB's OLLA corrects this itself, up to its limit. ` + (d.limit > 4 ? `The rApp raises that limit from 4 to ${d.limit} dB so it can reach the whole error.` : 'The usual 4 dB limit is enough.') : 'The channel reports are accurate.';
+  const row = d.p.rows.find(x => x.name === d.profile);
+  $('profInfo').textContent = `${PN[d.profile]}${d.R.profile && st.profile === 'auto' ? ', chosen by the loaded Sionna result' : ''}: eMBB ${Math.round(100 * d.shares[0])}%, URLLC ${Math.round(100 * d.shares[1])}%, mMTC ${Math.round(100 * d.shares[2])}%. Its tightest slice has ${row.room.toFixed(2)} times the PRBs it is expected to need${row.room < 1 ? ', so the cell is short of PRBs even in steady traffic' : ''}.`;
+  const g = rangeText(i0, d), G = d.gate, ok = x => x ? 'Approved' : 'Rejected';
+  $('gateTable').innerHTML = '<tr><th>Check</th><th>Twin says</th><th>Result</th></tr>' + (net.after !== undefined ? `<tr><td>Radio plan: capacity must rise</td><td>${PLAN.se[0]} to ${PLAN.se[1]} bit/s/Hz, three towers</td><td>${ok(true)}</td></tr><tr><td>Radio plan: coverage must not fall</td><td>${PLAN.cov[0]}% to ${PLAN.cov[1]}%</td><td>${ok(true)}</td></tr><tr><td>Radio plan: cell edge may lose 1 dB at most</td><td>${PLAN.edge[0]} to ${PLAN.edge[1]} dBm</td><td>${ok(true)}</td></tr>` : '<tr><td>Radio plan</td><td>No twin run for these settings</td><td>No change made</td></tr>') +
+    `<tr><td>Slice ranges, sector ${st.sec}: each slice keeps the PRBs it needs with busy neighbours</td><td>${S.map(s => `${NM[s]} needs ${Math.round(100 * G.need[s])}%`).join(', ')}</td><td>${G.tight.length ? 'Too little for ' + G.tight.map(s => NM[s]).join(', ') + ', which keeps its baseline' : 'Approved, minimum set to the need'}</td></tr>`;
+  $('gateInfo').textContent = (net.after !== undefined ? `The twin tried ${PLAN.tried} radio changes and rejected ${PLAN.rejected}. This sector's median SINR goes from ${net.sinr} to ${net.after} dB. ` : '') + (st.guard === 'on' ? 'While the xApp runs, it may use only spare PRBs once PRBs carry 12% less than the twin said.' : 'Off: the xApp gets the wider ranges and nothing is checked against the twin. The radio plan stays.');
+  const f = (i, k, l, a, z, step) => `<input type="number" id="r-${i}-${k}" data-i="${3 * i + k}" min="${a}" max="${z}" step="${step}" value="${esc(g[3 * i + k])}" aria-label="${NM[S[i]]} ${l}">`;
+  const pair = (i, k, l, a, z, s) => `${f(i, k, l + ' minimum', a, z, s)} to ${f(i, k + 1, l + ' maximum', a, z, s)}`;
+  $('ranges').innerHTML = '<tr><th>Slice</th><th class="num">Baseline share</th><th>PRB range (%)</th><th>BLER target (%)</th></tr>' + S.map((s, i) => `<tr><td>${NM[s]}</td><td class="num">${Math.round(100 * d.shares[i])}%</td><td style="white-space:nowrap">${pair(i, 0, 'PRB share', 1, 95, 1)}</td><td>${f(i, 2, 'BLER target', 1, 30, 1)}</td></tr>`).join('');
+}
+NET.forEach(k => $('n-' + k).oninput = e => { const o = {...st.nets[cur()], [k]:+e.target.value}; if (k === 'sinr') for (const x of ['after', 'mix', 'mixAfter']) delete o[x]; st.nets[cur()] = o; st.counters = 'custom'; st.ranges[cur()] = null; drawAll(); });
+$('mix').oninput = e => { st.mix = +e.target.value; st.ranges = [null, null, null]; drawAll(); };
+$('drift').oninput = e => { st.drift = +e.target.value; drawAll(); };
+$('same').onclick = () => { st.nets = I.map(() => ({...st.nets[cur()]})); st.counters = 'custom'; st.ranges = [null, null, null]; drawAll(); };
+$('ranges').oninput = () => { st.ranges[cur()] = [...$('ranges').querySelectorAll('input')].map(e => e.value); };
+$('resetRanges').onclick = () => { st.ranges[cur()] = null; $('rangeMsg').textContent = ''; drawAll(); };
+S.forEach(s => $('t-' + s).oninput = e => { st.targets[s] = e.target.value; drawAll(); });
+
+function build(n) {
+  const d = decide(n), v = rangeText(n, d).map(x => x === '' ? NaN : +x), ranges = {}, targets = {}, goal = {};
+  S.forEach((s, i) => {
+    const x = v.slice(3 * i, 3 * i + 3), bad = m => { throw new Error(`Sector ${n + 1}, ${NM[s]}: ${m}`); };
+    if (x.some(y => !Number.isFinite(y))) bad('fill in every range.');
+    if (x[0] > x[1]) bad('the minimum must not be above the maximum.');
+    if (x[0] < 1 || x[1] > 95 || x[2] < 1 || x[2] > 30) bad('PRB range 1 to 95%, BLER target 1 to 30%.');
+    if (d.shares[i] < x[0] / 100 - 1e-9 || d.shares[i] > x[1] / 100 + 1e-9) bad('the baseline share must be inside its PRB range.');
+    if (st.guard === 'on' && (x[0] < Math.round(100 * d.gate.ranges[s].prb[0]) || x[1] > Math.round(100 * d.gate.ranges[s].prb[1]))) bad(`the twin approved ${Math.round(100 * d.gate.ranges[s].prb[0])} to ${Math.round(100 * d.gate.ranges[s].prb[1])}% only. Turn the guard rail off to go outside it.`);
+    ranges[s] = {prb:[x[0] / 100, x[1] / 100], olla:[0, 0], bler:[x[2] / 100, x[2] / 100]}; goal[s] = x[2] / 100;
+    const e = $('t-' + s); targets[s] = +e.value; if (!(targets[s] >= +e.min && targets[s] <= +e.max)) bad(`the delay target must be ${e.min} to ${e.max} ms.`);
+  });
+  return {cell:`${st.site || 'tower-1'}-sector-${n + 1}`, net:d.net, need:d.p.need, sinrGain:d.gain, event:st.hit === 'all' || +st.hit === n + 1 ? st.event : 'steady', profile:d.profile, shares:d.shares, asbuilt:[.6, .2, .2], corr:0, twin:st.guard === 'on' ? RIC.twinSe(d.sinr1) : null, onFail:'safe', drift:st.drift, mix0:d.mix0, mix1:d.mix1, order:'v5', fullOlla:true, goal, limit:d.limit, asbuiltGoal:{embb:.01, urllc:.01, mmtc:.01}, asbuiltLimit:4, ranges, targets, priority:[st.priority].concat(S.filter(s => s !== st.priority)), cap:24, seed:11 + 101 * n};
+}
+async function go(first) {
+  if (busy) return; let runs; $('rangeMsg').textContent = '';
+  try { runs = I.map(build); } catch (e) { $('runMsg').className = 'msg err'; $('runMsg').textContent = e.message; return; }
+  busy = true; $('go').disabled = true; const all = runs.map(run => ({run}));
+  try {
+    for (const w of Object.keys(RN)) {
+      const g = RIC.tower(runs, w, runs.map(q => w === 'asbuilt' ? q.mix0 : q.mix1)); let x;
+      while (!(x = g.next()).done) { $('runMsg').className = 'msg'; $('runMsg').textContent = `Simulating three sectors, ${RN[w]}: ${Math.round((x.value + 1) / 4.5)}%`; await new Promise(r => setTimeout(r, 0)); }
+      x.value.forEach((v, i) => { all[i][w] = v; });
+    }
+    all.guard = st.guard; all.drift = st.drift;
+    ALL = all; if (st.hit !== 'all') st.show = st.hit; showTower(); show(); $('runMsg').className = 'msg ok'; $('runMsg').textContent = 'Done.';
+    if (!first) $('results').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'});
+  } catch (e) { $('runMsg').className = 'msg err'; $('runMsg').textContent = 'The run failed: ' + e.message; }
+  busy = false; $('go').disabled = false;
+}
+$('go').onclick = () => go(false);
+
+const sec = x => x.toFixed(1) + ' s';
+function showTower() {
+  const avg = (w, s) => ALL.reduce((a, o) => a + o[w].kpi[s].over_s, 0) / 3, ch = s => avg('xapp', s) - avg('rapp', s), line = s => `${NM[s]} ${sec(avg('rapp', s))} to ${sec(avg('xapp', s))}`;
+  const good = S.filter(s => ch(s) < -.5), bad = S.filter(s => ch(s) > .5), tot = w => ALL.reduce((a, o) => a + S.reduce((b, s) => b + o[w].kpi[s].event_mbps, 0), 0);
+  $('towerFinding').textContent = (good.length ? `Average time over delay target per sector, rApp only to rApp + xApp: ${good.map(line).join(', ')}.` : 'Adding the xApp did not cut average time over target by more than 0.5 s for any slice.') + (bad.length ? ` The cost: ${bad.map(line).join(', ')}.` : '') + ` Tower throughput between 10 s and 25 s: ${tot('asbuilt').toFixed(0)} as configured, ${tot('rapp').toFixed(0)} with the rApp, ${tot('xapp').toFixed(0)} Mbit/s with both.`;
+  const v = (o, w) => S.map(s => o[w].kpi[s].over_s.toFixed(1)).join(' / ');
+  const hit = ALL.map((o, i) => [i + 1, o.xapp.log.find(d => d.what === 'Twin contradicted')]).filter(x => x[1]);
+  $('towerNote').textContent = 'Below: time over delay target in seconds, eMBB / URLLC / mMTC. ' + (ALL.guard === 'on' ? (hit.length ? 'Guard rail: the counters contradicted the twin in ' + hit.map(x => `sector ${x[0]} at ${x[1].t} s`).join(', ') + ', so the xApp was limited to spare PRBs.' : 'Guard rail: the counters agreed with the twin throughout.') : 'The guard rail was off.');
+  $('towerTable').innerHTML = '<tr><th>Sector</th><th>OLLA limit</th><th>SINR change</th>' + Object.values(RN).map(n => `<th class="num">${n}</th>`).join('') + '</tr>' + ALL.map((o, i) => `<tr><td>${i + 1}</td><td>±${o.run.limit} dB</td><td>${n1(-o.xapp.rise_db)} dB</td>${Object.keys(RN).map(w => `<td class="num" style="white-space:nowrap">${v(o, w)}</td>`).join('')}</tr>`).join('') + '';
+}
+function show() {
+  pick('show', {1:'Sector 1', 2:'Sector 2', 3:'Sector 3'}, show); OUT = ALL[+st.show - 1];
+  const o = OUT, run = o.run, p = run.priority[0], K = w => o[w].kpi, moved = o.xapp.log.filter(d => d.change).length;
+  $('results').hidden = false;
+  $('head').textContent = `Sector ${st.show}. Load ${Math.round(100 * run.net.load)}%, SINR ${run.net.sinr} dB as configured and ${(run.net.sinr + run.sinrGain).toFixed(1)} dB planned, link error ${n1(run.net.bias)} dB. ${PN[run.profile]} profile. ${RIC.EVENTS[run.event].label}. ${NM[p]} first. One run, simulated gNB.`;
+  const worse = S.filter(s => K('xapp')[s].over_s > K('rapp')[s].over_s + 1), better = S.filter(s => K('xapp')[s].over_s < K('rapp')[s].over_s - 1), line = s => `${NM[s]} ${sec(K('rapp')[s].over_s)} to ${sec(K('xapp')[s].over_s)}`;
+  $('finding').textContent = (better.length ? `Adding the xApp cut time over the delay target: ${better.map(line).join(', ')}.` : 'Adding the xApp did not cut time over target by more than 1 s for any slice.') + (worse.length ? ` The cost: ${worse.map(line).join(', ')}.` : '') + ` ${NM[p]} during the event: ${K('rapp')[p].event_mbps.toFixed(1)} to ${K('xapp')[p].event_mbps.toFixed(1)} Mbit/s.`;
+  const M = [['over_s', 'Time over delay target (s)', 1], ['event_mbps', 'Throughput in the event (Mbit/s)', 1], ['late_pct', 'Data late, lost or dropped (%)', 1], ['bler_pct', 'First-transmission BLER (%)', 1], ['mcs', 'Average MCS', 1], ['prb_pct', 'PRBs used (% of cell)', 1]];
+  $('kpi').innerHTML = '<tr><th>Whole run unless noted</th>' + Object.values(RN).map(n => `<th class="num">${n}</th>`).join('') + '</tr>' + S.map(s => `<tr class="grp"><td colspan="4">${NM[s]}</td></tr>` + M.map(([k, n, d]) => `<tr><td>${n}</td>${Object.keys(RN).map(w => `<td class="num">${K(w)[s][k].toFixed(d)}</td>`).join('')}</tr>`).join('')).join('');
+  const X = o.xapp, back = []; S.forEach(s => {
+    const lim = X.log.filter(d => d.s === s && d.what === 'At the limit').length, short = X.log.some(d => d.s === s && d.what === 'Not enough PRBs to help');
+    if (lim) back.push(`${NM[s]} ran out of PRB range ${lim} time${lim > 1 ? 's' : ''}. The rApp should review its range or add capacity.`);
+    if (short) back.push(`${NM[s]} needed more PRBs than the sector could give. Moving PRBs cannot fix that; it needs capacity.`);
+  });
+  if (X.log.some(d => d.what === 'Not a PRB shortage')) back.push('A delay was not caused by PRBs. Check the scheduler settings.');
+  $('back').innerHTML = (back.length ? back : ['Nothing to report. The baseline and ranges were enough.']).map(x => `<li>${esc(x)}</li>`).join('');
+  $('policy').textContent = JSON.stringify(RIC.policy(run), null, 1); $('copyMsg').textContent = '';
+  drawView(); drawLog();
+}
+function drawLog() {
+  const L = OUT.xapp.log; pick('filter', {all:`All (${L.length})`, moves:'PRB moves only'}, drawLog);
+  const D = L.filter(d => st.filter !== 'moves' || d.change), v = (x, u) => u === '%' ? Math.round(100 * x) + '%' : n1(x) + ' dB';
+  $('log').innerHTML = D.length ? '<tr><th class="num">Time</th><th>Slice</th><th>Action</th><th>Change</th><th>Why</th></tr>' + D.map(d => `<tr><td class="num">${sec(d.t)}</td><td>${NM[d.s] || 'All'}</td><td>${esc(d.what)}</td><td>${d.unit && d.change ? v(d.from, d.unit) + ' → ' + v(d.to, d.unit) : d.knob === 'BLER' ? v(d.from, '%') + ' → ' + v(d.to, '%') : ''}</td><td>${esc(d.why)}</td></tr>`).join('') : '<tr><td>No decisions of this kind.</td></tr>';
+}
+function drawView() {
+  if (!OUT) return; pick('view', NM, drawView); const o = OUT, s = st.view, tg = o.run.targets[s], W = Object.keys(RN);
+  const three = f => W.map(w => ({n:RN[w], c:RC[w], v:o[w].series[f][s]})), per = f => S.map(x => ({n:NM[x], c:COL[x], v:o.xapp.series[f][x]}));
+  const top = Math.max(tg * 1.2, ...W.flatMap(w => o[w].series.delay[s].filter(x => x !== null)));
+  $('h-delay').textContent = `${NM[s]} delay (ms)`; $('h-mcs').textContent = `${NM[s]} average MCS`;
+  chart('delay', three('delay'), 0, top, tg, 1); chart('mcs', three('mcs'), 0, 28, null, 1); chart('share', per('share'), 0, 80, null, 0); chart('olla', per('olla'), -8, 8, null, 2);
+  chart('ratio', [{n:'Data per PRB, compared with the twin', c:'#1a6fd1', v:o.xapp.series.ratio.map(x => x ?? null)}], 50, 120, o.run.twin ? 88 : null, 0); $('ratioNote').textContent = o.run.twin ? 'Below the dashed line, the twin is contradicted.' : 'The guard rail was off, so nothing was checked.';
+}
+function chart(id, lines, lo, hi, ref, dp) {
+  const box = $('c-' + id), W = box.clientWidth || 340, H = 220, L = 38, R = 8, T = 10, B = 24, ts = OUT.xapp.series.t, X = t => L + (W - L - R) * t / 45, Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  $('l-' + id).innerHTML = lines.map(l => `<span><i style="background:${l.c}"></i>${l.n}</span>`).join('') + (ref ? '<span><i style="background:#b3261e"></i>' + (id === 'ratio' ? 'Limit' : 'Target') + ' (dashed)</span>' : '');
+  let g = `<rect x="${X(10)}" y="${T}" width="${X(25) - X(10)}" height="${H - T - B}" fill="#f0f0ec"/>`;
+  for (let i = 0; i <= 4; i++) { const v = lo + (hi - lo) * i / 4; g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ddd"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${Math.round(v)}</text>`; }
+  for (let t = 0; t <= 40; t += 10) g += `<text x="${X(t)}" y="${H - 6}" text-anchor="middle">${t} s</text>`;
+  if (ref) g += `<line x1="${L}" x2="${W - R}" y1="${Y(ref)}" y2="${Y(ref)}" stroke="#b3261e" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  for (const l of lines) { let d = '', on = false; l.v.forEach((v, i) => { if (v === null) { on = false; return; } d += (on ? 'L' : 'M') + X(ts[i]).toFixed(1) + ' ' + Y(v).toFixed(1); on = true; }); g += `<path d="${d}" fill="none" stroke="${l.c}" stroke-width="2" stroke-linejoin="round"/>`; }
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-size="12" fill="#555" role="img" aria-label="${lines.map(l => l.n).join(', ')} over time">${g}<line class="cur" y1="${T}" y2="${H - B}" stroke="#555" visibility="hidden"/></svg><div class="tip" hidden></div>`;
+  const svg = box.firstChild, tip = box.lastChild, cur = svg.querySelector('.cur');
+  svg.onpointermove = svg.onpointerdown = e => {
+    const x = e.clientX - svg.getBoundingClientRect().left, i = Math.max(0, Math.min(ts.length - 1, Math.round((x - L) / (W - L - R) * 450) - 1)), px = X(ts[i]);
+    cur.setAttribute('x1', px); cur.setAttribute('x2', px); cur.setAttribute('visibility', 'visible'); tip.hidden = false;
+    tip.innerHTML = `<b>${ts[i]} s</b><br>` + lines.map(l => `${l.n}: ${l.v[i] === null ? 'no data' : l.v[i].toFixed(dp)}`).join('<br>');
+    tip.style.left = Math.max(0, Math.min(W - tip.offsetWidth, px + (px > W / 2 ? -tip.offsetWidth - 10 : 10))) + 'px';
+  };
+  svg.onpointerleave = () => { tip.hidden = true; cur.setAttribute('visibility', 'hidden'); };
+}
+let lastW = 0; const ro = new ResizeObserver(() => { const w = $('results').clientWidth; if (w && w !== lastW) { lastW = w; drawView(); } }); ro.observe($('results'));
+
+$('csv').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const m = {};
+  (await f.text()).split(/\r?\n/).forEach(l => { const [k, v] = l.split(','); if (v !== undefined) m[k.trim()] = parseFloat(v); });
+  const sinr = m.median_sinr_db, load = m.cell_load;
+  if (!(sinr >= -5 && sinr <= 30 && load >= .01 && load <= 1)) { $('netInfo').textContent = 'This file needs median_sinr_db (−5 to 30) and cell_load (0.01 to 1).'; return; }
+  st.nets = I.map(i => { const b = m[`audit_offset_sector${i + 1}_db`]; return {sinr, load, bias:Number.isFinite(b) ? Math.max(-6, Math.min(6, b)) : 0}; }); st.counters = 'custom'; st.ranges = [null, null, null]; drawAll();
+};
+function useRapp(R) {
+  if (!R || typeof R !== 'object' || !(R.changes || R.slices || R.slice || R.audits || R.audit)) { $('resInfo').className = 'msg err'; $('resInfo').textContent = 'This is not an rApp result file.'; return; }
+  st.rapp = R; st.profile = 'auto'; sites(); useSite();
+}
+function sites() { // towers named in the loaded file
+  const R = st.rapp, ids = new Set(); [...list0(R.slices, R.slice), ...list0(R.audits, R.audit)].forEach(x => x && x.site && ids.add(String(x.site))); Object.keys(R.configs_after || {}).forEach(k => ids.add(k));
+  const o = [...ids]; if (!o.includes(st.site)) st.site = o[0] || '';
+  $('site').innerHTML = o.map(v => `<option value="${esc(v)}"${v === st.site ? ' selected' : ''}>${esc(v.replace('sf-twin-tower-', 'Tower '))}</option>`).join(''); $('siteWrap').hidden = !o.length;
+}
+function useSite() {
+  I.forEach(i => { const v = rappFor(i); if (v && v.bias !== undefined) { st.nets[i] = {...st.nets[i], bias:v.bias}; st.counters = 'custom'; } });
+  st.ranges = [null, null, null]; drawAll(); $('resInfo').className = 'msg ok';
+  const o = I.map(rappFor).find(x => x && x.bias !== undefined) || rappFor(0); $('resInfo').textContent = o ? 'Sionna result in use here: ' + [o.profile && 'slice profile', o.bias !== undefined && 'link error', o.gain !== undefined && `SINR change of ${n1(o.gain)} dB`].filter(Boolean).join(', ') + '.' : 'Result loaded, but it has no slice, audit or radio change to use.';
+}
+$('site').onchange = e => { st.site = e.target.value; useSite(); };
+$('resFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; let R = null; try { R = JSON.parse(await f.text()); } catch (x) {} useRapp(R); };
+addEventListener('message', e => {
+  if (e.source !== $('frame').contentWindow || !e.data) return;
+  if (e.data.kind === 'rapp-result') useRapp(e.data.result);
+  if (e.data.kind === 'rapp-height' && e.data.height > 200) $('frame').style.height = Math.min(20000, e.data.height) + 'px';
+});
+$('tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v;
+  [...$('tabs').children].forEach(x => { x.className = x === b ? 'sel' : ''; x.setAttribute('aria-pressed', x === b); });
+  $('v-run').hidden = v !== 'run'; $('v-rapp').hidden = v !== 'rapp'; if (v === 'rapp' && !$('frame').src) $('frame').src = 'rapp.html';
+};
+$('copy').onclick = () => { const no = () => $('copyMsg').textContent = 'The browser did not allow the copy.'; try { navigator.clipboard.writeText(JSON.stringify({console:'rapp-xapp', version:'0.6', engine:'simulated gNB', guardRail:ALL.guard, twinErrorDb:ALL.drift, sectors:ALL.map(o => ({policy:RIC.policy(o.run), ...o}))})).then(() => $('copyMsg').textContent = 'Copied.', no); } catch (e) { no(); } };
+const start = d => { if (d && d.nets && 'guard' in d) { Object.assign(st, d); st.ranges = st.ranges.map(x => x && x.length === 9 ? x : null); if (st.filter !== 'moves') st.filter = 'all'; if (st.rapp) sites(); } S.forEach(s => $('t-' + s).value = st.targets[s]); drawAll(); go(true); };
+const hot = window.claude && window.claude.hot; if (hot && hot.snapshot) hot.snapshot(() => st);
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+}
+</script>
+</body>
+</html>
